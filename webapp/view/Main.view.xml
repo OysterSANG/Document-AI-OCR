@@ -1,0 +1,231 @@
+<mvc:View
+  controllerName="docai.controller.Main"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  xmlns:l="sap.ui.layout"
+  xmlns:f="sap.ui.layout.form"
+  xmlns:unified="sap.ui.unified"
+  displayBlock="true">
+
+  <Page
+    id="mainPage"
+    showHeader="true"
+    backgroundDesign="Solid">
+
+    <customHeader>
+      <Bar>
+        <contentLeft>
+          <Title text="Document AI OCR" level="H3" />
+        </contentLeft>
+        <contentRight>
+          <Button
+            id="btnCompare"
+            text="開始比較 ({viewModel>/vendorCount})"
+            type="Emphasized"
+            icon="sap-icon://compare"
+            press=".onNavToCompare"
+            enabled="{= ${viewModel>/vendorCount} >= 2}" />
+          <Button
+            id="btnClear"
+            text="Clear"
+            type="Default"
+            icon="sap-icon://delete"
+            press=".onClear"
+            enabled="{= ${viewModel>/jobId} !== null}" />
+        </contentRight>
+      </Bar>
+    </customHeader>
+
+    <content>
+      <l:VerticalLayout width="100%" id="mainLayout" style="max-width:960px;padding:0 0.5rem;">
+
+        <!-- ── Upload Card ─────────────────────────────────────── -->
+        <Panel headerText="Upload Document" expandable="false" class="sapUiSmallMarginBottom sapUiSmallMarginTop">
+          <content>
+            <f:SimpleForm
+              editable="true"
+              layout="ResponsiveGridLayout"
+              labelSpanXL="1" labelSpanL="2" labelSpanM="3" labelSpanS="12"
+              columnsXL="1" columnsL="1" columnsM="1">
+              <f:content>
+
+                <Label text="廠商名稱" required="true" />
+                <Input
+                  id="vendorNameInput"
+                  value="{viewModel>/vendorName}"
+                  placeholder="請輸入廠商名稱，例如 A廠商"
+                  width="100%" />
+
+                <!-- Document Type hidden, always "custom" -->
+                <Label text="Document Type" required="true" visible="false" />
+                <Select id="docTypeSelect" selectedKey="{viewModel>/documentType}" width="100%"
+                  change=".onDocTypeChange" visible="false">
+                  <items>
+                    <core:Item key="invoice"       text="Invoice" />
+                    <core:Item key="purchaseOrder" text="Purchase Order" />
+                    <core:Item key="paymentAdvice" text="Payment Advice" />
+                    <core:Item key="businessCard"  text="Business Card" />
+                    <core:Item key="custom"        text="Custom" />
+                  </items>
+                </Select>
+
+                <Label text="Schema" required="true" />
+                <Select id="schemaSelect" selectedKey="{viewModel>/schemaId}" width="100%"
+                  change=".onSchemaChange"
+                  items="{viewModel>/filteredSchemas}">
+                  <core:Item key="{viewModel>id}" text="{viewModel>name}" />
+                </Select>
+
+                <Label text="Template (即時學習)" visible="{= ${viewModel>/isExcel} !== true}" />
+                <Select id="templateSelect" selectedKey="{viewModel>/templateId}" width="100%"
+                  visible="{= ${viewModel>/isExcel} !== true}"
+                  items="{viewModel>/templateOptions}">
+                  <core:Item key="{viewModel>id}" text="{viewModel>text}" />
+                </Select>
+
+                <Label text="File" required="true" />
+                <VBox id="dropZone" class="sapUiSmallMarginBottom">
+                  <unified:FileUploader
+                    id="fileUploader"
+                    width="100%"
+                    placeholder="Choose PDF, PNG, JPG, TIFF, Excel…"
+                    fileType="pdf,png,jpg,jpeg,tiff,tif,xlsx,xls"
+                    mimeType="application/pdf,image/png,image/jpeg,image/tiff,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    maximumFileSize="10"
+                    sizeExceed=".onFileSizeExceed"
+                    change=".onFileChange"
+                    buttonText="Browse" />
+                  <core:HTML id="dropHint" content="&lt;div id='dropArea' style='border:2px dashed #bbb;border-radius:8px;padding:24px;text-align:center;color:#888;cursor:pointer;margin-top:4px;transition:all 0.2s'&gt;將文件拖拽到此處上傳&lt;/div&gt;" />
+                  <HBox alignItems="Center" visible="{viewModel>/aiMatching}" class="sapUiSmallMarginTop">
+                    <BusyIndicator size="0.75rem" class="sapUiSmallMarginEnd" />
+                    <Text text="AI 自動匹配文件類型中…" class="sapUiTinyMarginBegin" />
+                  </HBox>
+                </VBox>
+
+              </f:content>
+            </f:SimpleForm>
+
+            <!-- ── AI Prompt / Result — collapsible panels ──────── -->
+            <Panel headerText="AI Prompt" expandable="true" expanded="false" class="sapUiSmallMarginBottom"
+              visible="{= ${viewModel>/aiPromptText} !== '' }">
+              <content>
+                <TextArea
+                  id="aiPromptField"
+                  value="{viewModel>/aiPromptText}"
+                  rows="4"
+                  width="100%"
+                  editable="false"
+                  growing="true" />
+              </content>
+            </Panel>
+
+            <Panel headerText="AI Result" expandable="true" expanded="false" class="sapUiSmallMarginBottom"
+              visible="{= ${viewModel>/aiResultText} !== '' }">
+              <content>
+                <TextArea
+                  id="aiResultField"
+                  value="{viewModel>/aiResultText}"
+                  rows="4"
+                  width="100%"
+                  editable="false"
+                  growing="true" />
+              </content>
+            </Panel>
+
+          </content>
+        </Panel>
+
+        <!-- ── Extraction Task Queue ─────────────────────────── -->
+        <Panel
+          headerText="提取任務 ({viewModel>/taskCount})"
+          expandable="true"
+          expanded="true"
+          visible="{= ${viewModel>/taskCount} > 0}"
+          class="sapUiSmallMarginBottom">
+          <content>
+            <List
+              id="taskList"
+              items="{taskModel>/tasks}"
+              noDataText="暫無提取任務">
+              <CustomListItem>
+                <HBox alignItems="Center" class="sapUiSmallMargin" width="100%">
+                  <BusyIndicator
+                    size="0.75rem"
+                    visible="{= ${taskModel>status} === 'running'}"
+                    class="sapUiSmallMarginEnd" />
+                  <core:Icon
+                    src="sap-icon://accept"
+                    color="#2b7c2b"
+                    visible="{= ${taskModel>status} === 'done'}"
+                    class="sapUiSmallMarginEnd" />
+                  <core:Icon
+                    src="sap-icon://error"
+                    color="#bb0000"
+                    visible="{= ${taskModel>status} === 'error'}"
+                    class="sapUiSmallMarginEnd" />
+                  <VBox class="sapUiSmallMarginEnd" width="40%">
+                    <Text text="{taskModel>vendorName}" class="sapUiTinyMarginBottom" />
+                    <Label text="{taskModel>fileName}" design="Light" />
+                  </VBox>
+                  <ObjectStatus
+                    text="{taskModel>statusText}"
+                    state="{= ${taskModel>status} === 'done' ? 'Success' : ${taskModel>status} === 'error' ? 'Error' : 'Information'}"
+                    class="sapUiSmallMarginEnd" />
+                  <Text text="{taskModel>elapsed}s" class="sapUiSmallMarginEnd" />
+                  <ToolbarSpacer />
+                  <Button
+                    text="查看結果"
+                    type="Transparent"
+                    icon="sap-icon://detail-view"
+                    press=".onViewTaskResult"
+                    visible="{= ${taskModel>status} === 'done'}" />
+                  <Button
+                    text="取消"
+                    type="Transparent"
+                    icon="sap-icon://decline"
+                    press=".onCancelTask"
+                    visible="{= ${taskModel>status} === 'running'}" />
+                </HBox>
+              </CustomListItem>
+            </List>
+          </content>
+        </Panel>
+
+        <!-- ── Uploaded Vendors List ──────────────────────────── -->
+        <Panel
+          headerText="已上傳廠商 ({viewModel>/vendorCount})"
+          expandable="false"
+          class="sapUiSmallMarginBottom">
+          <content>
+            <List
+              id="vendorList"
+              items="{compareModel>/vendors}"
+              noDataText="尚未上傳任何廠商報價"
+              mode="Delete"
+              delete=".onDeleteVendor">
+              <StandardListItem
+                title="{compareModel>name}"
+                description="{= ${compareModel>source} === 'excel' ? 'Excel' : 'PDF (Document AI)'}"
+                info="{compareModel>itemCount} 品項"
+                infoState="Success"
+                icon="{= ${compareModel>source} === 'excel' ? 'sap-icon://excel-attachment' : 'sap-icon://pdf-attachment'}" />
+            </List>
+            <Toolbar class="sapUiSmallMarginTop">
+              <ToolbarSpacer />
+              <Button
+                text="AI 字段整理"
+                type="Transparent"
+                icon="sap-icon://synchronize"
+                press=".onNormalizeFields"
+                enabled="{= ${viewModel>/vendorCount} > 0}"
+                busyIndicatorDelay="0"
+                busy="{viewModel>/normalizing}" />
+            </Toolbar>
+          </content>
+        </Panel>
+
+      </l:VerticalLayout>
+    </content>
+  </Page>
+</mvc:View>

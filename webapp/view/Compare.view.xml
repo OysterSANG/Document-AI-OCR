@@ -1,0 +1,123 @@
+<mvc:View
+  controllerName="docai.controller.Compare"
+  xmlns:mvc="sap.ui.core.mvc"
+  xmlns="sap.m"
+  xmlns:core="sap.ui.core"
+  xmlns:l="sap.ui.layout"
+  displayBlock="true">
+
+  <Page
+    id="comparePage"
+    showHeader="true"
+    showNavButton="false"
+    backgroundDesign="Solid">
+
+    <customHeader>
+      <Bar>
+        <contentLeft>
+          <Button
+            icon="sap-icon://nav-back"
+            press=".onNavBack"
+            type="Transparent" />
+          <Title text="RFQ 廠商比較" level="H3" class="sapUiSmallMarginBegin" />
+        </contentLeft>
+      </Bar>
+    </customHeader>
+
+    <content>
+      <l:VerticalLayout width="100%" id="compareLayout">
+
+        <!-- ── Vendor Summary Cards ──────────────────────────── -->
+        <Panel headerText="廠商總價概覽" expandable="false" class="sapUiSmallMarginBottom sapUiSmallMarginTop">
+          <content>
+            <HBox id="vendorCardsContainer" wrap="Wrap" class="sapUiSmallMargin" />
+          </content>
+        </Panel>
+
+        <!-- ── Item-level Comparison Table ────────────────────── -->
+        <Panel headerText="逐項對比表格" expandable="true" expanded="true" class="sapUiSmallMarginBottom">
+          <headerToolbar>
+            <Toolbar>
+              <Title text="逐項對比表格" level="H5" />
+              <ToolbarSpacer />
+              <Button
+                text="AI 分類"
+                icon="sap-icon://group-2"
+                type="Transparent"
+                press=".onCategorize"
+                enabled="{= ${cmp>/aiLoading} === false}"
+                class="sapUiSmallMarginEnd" />
+              <Select id="categorySelect" change=".onCategoryFilter" width="180px" visible="{= ${cmp>/categories}.length > 0}" class="sapUiSmallMarginEnd">
+                <core:Item key="all" text="全部類別" />
+              </Select>
+              <Label text="篩選:" class="sapUiSmallMarginEnd" />
+              <Select id="filterSelect" change=".onFilterChange" width="200px">
+                <items>
+                  <core:Item key="all" text="全部品項" />
+                  <core:Item key="matched" text="多廠商報價品項" />
+                  <core:Item key="unique" text="僅單一廠商品項" />
+                </items>
+              </Select>
+            </Toolbar>
+          </headerToolbar>
+          <content>
+            <VBox id="comparisonTableContainer" />
+          </content>
+        </Panel>
+
+        <!-- ── 分析指令（數據修改 + AI 追問）─────────────────── -->
+        <Panel headerText="分析指令" expandable="false" class="sapUiSmallMarginBottom">
+          <content>
+            <VBox class="sapUiSmallMargin">
+              <HBox wrap="Wrap" class="sapUiSmallMarginBottom">
+                <Button text="合併相似物料" type="Transparent" press=".onPromptSuggestion" class="sapUiTinyMarginEnd" />
+                <Button text="忽略小金額項目" type="Transparent" press=".onPromptSuggestion" class="sapUiTinyMarginEnd" />
+                <Button text="按工程類別分組比較" type="Transparent" press=".onPromptSuggestion" class="sapUiTinyMarginEnd" />
+                <Button text="找出價差最大的品項" type="Transparent" press=".onPromptSuggestion" />
+              </HBox>
+              <TextArea
+                id="userPrompt"
+                value="{cmp>/userPrompt}"
+                placeholder="例如：將第48、49、50行合併；或追問 AI：哪家廠商電纜最便宜？"
+                width="100%"
+                rows="3"
+                growing="true"
+                growingMaxLines="6" />
+              <HBox class="sapUiSmallMarginTop">
+                <Button
+                  text="{= ${cmp>/sessionId} !== null ? '追問 AI' : '開始 AI 分析'}"
+                  type="Emphasized"
+                  icon="sap-icon://machine"
+                  press=".onAnalyzeOrChat"
+                  enabled="{= ${cmp>/aiLoading} === false}" />
+              </HBox>
+            </VBox>
+          </content>
+        </Panel>
+
+        <!-- ── AI Analysis ───────────────────────────────────── -->
+        <Panel headerText="AI 智能分析" expandable="true" expanded="true" class="sapUiSmallMarginBottom">
+          <content>
+            <VBox class="sapUiSmallMargin">
+              <BusyIndicator
+                id="aiBusy"
+                size="1rem"
+                visible="{cmp>/aiLoading}"
+                class="sapUiSmallMarginBottom" />
+              <FormattedText
+                id="aiResult"
+                htmlText="{cmp>/aiHtml}"
+                visible="{= ${cmp>/aiHtml} !== '' }"
+                width="100%" />
+              <Text
+                text="在下方分析指令框輸入需求，點「開始 AI 分析」獲取採購建議。"
+                visible="{= ${cmp>/aiHtml} === '' &amp;&amp; ${cmp>/aiLoading} === false }"
+                class="sapUiSmallMargin" />
+            </VBox>
+          </content>
+        </Panel>
+
+      </l:VerticalLayout>
+    </content>
+  </Page>
+</mvc:View>
