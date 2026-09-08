@@ -1,4 +1,18 @@
 node_modules/
 .env
-server.log
+*.log
 .claude/
+
+# Test files
+test/
+
+# Document files (sensitive/large)
+*.xlsx
+*.xls
+*.pdf
+*.zip
+
+# Temp/backup files
+*.new
+*.bak
+*.tmp
